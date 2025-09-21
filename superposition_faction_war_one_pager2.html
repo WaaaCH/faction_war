@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!-- ===== Basic head ===== -->
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Superposition — Faction War (Noir)</title>
+
+  <!-- Short description for SEO -->
+  <meta name="description" content="Four clans. One ledger. Your wallet is your vote — put fUSDC where your loyalty lies. No excuses, no speeches, just the 9lives prediction market deciding who rules the lore." />
+
+  <!-- ===== Social preview (OG / Twitter) =====
+       При шаринге страница подтянет этот титул, описание и картинку -->
+  <meta property="og:title" content="Superposition — Faction War" />
+  <meta property="og:description" content="Choose your faction and vote with fUSDC on 9lives. Loyalists, Pillow, Yonos-Network, Anti-life — only one will write the lore." />
+  <meta property="og:image" content="https://i.postimg.cc/vZtJH2Vs/meme.png" />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="https://i.postimg.cc/vZtJH2Vs/meme.png" />
+
+  <!-- Handwritten/marker fonts for noir vibe -->
+  <link href="https://fonts.googleapis.com/css2?family=Permanent+Marker&family=Caveat:wght@400;600&display=swap" rel="stylesheet">
+
+  <style>
+    /* ======== Theme Variables (easy to tweak) ======== */
+    :root{
+      --bg:#0a0a0a;          /* page background (near black) */
+      --ink:#111;            /* panels/cards background */
+      --paper:#efefef;       /* base text color (off-white) */
+      --mute:#bdbdbd;        /* secondary text */
+      --border:rgba(255,255,255,.14); /* subtle borders */
+
+      /* Faction images — set direct image URLs here (PNG/JPG/WEBP) */
+      --loyalist-img:url('https://i.postimg.cc/mgj6YfDd/loyalist.png');
+      --pillow-img:url('https://i.postimg.cc/QdJBbDRW/Pillows.jpg');
+      --yonos-img:url('https://i.postimg.cc/Dwn0mD8f/Yonos-network.jpg');
+      --antilife-img:url('https://i.postimg.cc/W1mcxH4r/Antilife.jpg');
+
+      /* Переменные для параллакса «царапин» (управляются из JS) */
+      --scr1x: 0px;
+      --scr1y: 0px;
+      --scr2x: 0px;
+      --scr2y: 0px;
+    }
+
+    /* ======== Base / Typography ======== */
+    *{ box-sizing:border-box }
+    html,body{ margin:0; height:100% }
+    body{
+      font-family:"Caveat", system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+      font-size:20px; letter-spacing:.2px; line-height:1.35;
+      background:var(--bg); color:var(--paper);
+    }
+    h1,h2,h3{ font-family:"Permanent Marker", cursive; letter-spacing:.6px }
+    h1{ font-size:clamp(36px,6vw,64px); margin:0 0 8px }
+    h2{ font-size:clamp(22px,3.5vw,36px); margin:0 0 12px }
+    h3{ font-size:22px; margin:2px 0 6px }
+    p{ color:var(--mute); margin:0 0 12px 0 }
+    a{ color:var(--paper); text-decoration:none }
+    .container{ max-width:1100px; margin:auto; padding:24px }
+
+    /* ======== Global noir overlays (grain + chalk lines) ======== */
+    .noir{ position:relative; isolation:isolate }
+
+    /* Film grain overlay: слабая плёночная текстура поверх всей страницы */
+    .noir::before{
+      content:""; position:fixed; inset:-40px; pointer-events:none; opacity:.22;
+      background-image:url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200"><filter id="n"><feTurbulence type="fractalNoise" baseFrequency="0.95" numOctaves="2"/></filter><rect width="200" height="200" filter="url(%23n)" opacity="0.55"/></svg>');
+      mix-blend-mode:screen;
+      z-index: 0;
+    }
+
+    /* Chalk diagonal lines: лёгкий контур/шум для эффекта бумаги */
+    .noir::after{
+      content:""; position:fixed; inset:-2px; pointer-events:none; opacity:.18;
+      background:
+        repeating-linear-gradient(115deg, rgba(255,255,255,.22) 0 2px, transparent 2px 12px),
+        radial-gradient(1200px 600px at 10% -10%, rgba(255,255,255,.06), transparent 60%);
+      mix-blend-mode:screen;
+      z-index: 0;
+    }
+
+    /* ===== Cat claw scratches (двухслойный фон с параллаксом) =====
+       before/after — два слоя царапин; их смещение анимируется через CSS-переменные
+       --scr1x/--scr1y и --scr2x/--scr2y (ставятся в JS через requestAnimationFrame) */
+    .scratches{ position:fixed; inset:0; pointer-events:none; z-index:1; opacity:.24; mix-blend-mode:screen }
+    .scratches::before, .scratches::after{
+      content:""; position:absolute; inset:-10%;
+      background:
+        url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="900" height="700" viewBox="0 0 900 700">\
+          <g stroke="white" stroke-width="3" stroke-linecap="round" fill="none" opacity="0.85">\
+            <path d="M40 60 C 140 160, 210 80, 300 180"/>\
+            <path d="M90 120 C 190 220, 260 140, 350 240"/>\
+            <path d="M140 180 C 240 280, 310 200, 400 300"/>\
+            <path d="M560 60 C 660 160, 730 80, 820 180"/>\
+            <path d="M610 120 C 710 220, 780 140, 870 240"/>\
+          </g>\
+        </svg>') center/60% no-repeat;
+      filter: drop-shadow(0 0 2px rgba(255,255,255,.35));
+      will-change: transform;        /* подсказываем браузеру, что будем анимировать transform */
+    }
+    /* Слой 1: мягкий сдвиг */
+    .scratches::before{
+      transform: translate3d(var(--scr1x), var(--scr1y), 0) scale(1);
+    }
+    /* Слой 2: чуть сильнее + исходный наклон */
+    .scratches::after{
+      transform: translate3d(var(--scr2x), var(--scr2y), 0) rotate(12deg) scale(1.1);
+      opacity:.16;
+    }
+
+    /* ======== Header / Brand ======== */
+    header.hero{
+      padding:84px 0 48px;
+      border-bottom:1px solid var(--border);
+      background: radial-gradient(800px 420px at 20% -10%, rgba(255,255,255,.06), transparent 60%);
+    }
+    .brand{ display:flex; align-items:center; gap:12px; color:var(--paper) }
+
+    /* Brand mark: подменён на реальный логотип Superposition */
+    .mark{
+      width:44px; height:44px; border-radius:10px;
+      background:url('https://img.cryptorank.io/coins/superposition1719846962439.png') center/contain no-repeat;
+      border:0; box-shadow:none;
+    }
+
+    .lead{ max-width:800px }
+    .row{ display:flex; flex-wrap:wrap; gap:12px; margin-top:18px }
+    .btn{
+      padding:10px 16px; border:1.4px solid #fff; border-radius:14px;
+      background:transparent; font-weight:600; cursor:pointer;
+      transition: background .2s ease;
+    }
+    .btn:hover{ background:#121212 }
+
+    /* ======== Sections / Panels ======== */
+    section{ padding:56px 0; border-bottom:1px solid var(--border) }
+    .story{ display:grid; grid-template-columns:1fr 1fr; gap:22px }
+    @media (max-width:900px){ .story{ grid-template-columns:1fr } }
+    .panel{
+      background:var(--ink); padding:18px; border:1px solid var(--border);
+      border-radius:14px; box-shadow:0 0 0 2px rgba(255,255,255,.03) inset;
+    }
+
+    /* ======== Faction grid ======== */
+    .grid{ display:grid; grid-template-columns:repeat(4,1fr); gap:18px }
+    @media (max-width:1100px){ .grid{ grid-template-columns:repeat(2,1fr) } }
+    @media (max-width:620px){ .grid{ grid-template-columns:1fr } }
+
+    .card{
+      position:relative; background:#0f0f10; border:1px solid var(--border);
+      border-radius:16px; overflow:hidden;
+
+      /* Hover polish: лёгкий подъём + тень */
+      transition: transform .25s ease, box-shadow .25s ease;
+    }
+    .card:hover{
+      transform: translateY(-4px) scale(1.01);
+      box-shadow: 0 12px 32px rgba(0,0,0,.45),
+                  0 0 0 2px rgba(255,255,255,.08) inset;
+    }
+
+    .card .avatar{
+      width:100%; aspect-ratio:1/1;
+      background:#0c0c0c center/cover no-repeat;
+      border-bottom:1px solid var(--border);
+      filter:grayscale(1) contrast(1.08); /* сохраняем общий ч/б вайб */
+      position:relative;                    /* для блика снизу */
+    }
+    /* Блик по верхней части изображения при ховере */
+    .card .avatar::after{
+      content:""; position:absolute; inset:0;
+      background:linear-gradient(180deg, rgba(255,255,255,.14), transparent 40%, transparent 60%, rgba(255,255,255,.06));
+      opacity:0; transition:opacity .25s ease;
+    }
+    .card:hover .avatar::after{ opacity:.9 }
+
+    .card .pad{ padding:14px 14px 16px }
+    .meta{ color:#d5d5d5; font-size:16px }
+
+    /* Chalk frame: тонкая «меловая» рамка */
+    .chalk::before{
+      content:""; position:absolute; inset:0;
+      border:2px solid rgba(255,255,255,.85);
+      border-radius:14px; mix-blend-mode:screen; opacity:.22; pointer-events:none;
+    }
+
+    /* Привязка CSS переменных к карточкам фракций */
+    #loyalist .avatar{ background-image:var(--loyalist-img) }
+    #pillow   .avatar{ background-image:var(--pillow-img) }
+    #yonos    .avatar{ background-image:var(--yonos-img) }
+    #antilife .avatar{ background-image:var(--antilife-img) }
+
+    /* ======== Pulse CTA (Superposition liquidity) ======== */
+    @keyframes pulse {
+      0% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.05); opacity: 0.75; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .pulse-alert{
+      color:#ff4d6d; font-weight:700; font-size:1.2em;
+      display:flex; align-items:center; gap:8px;
+      animation: pulse 1.8s infinite ease-in-out;
+    }
+
+    /* ======== Footer ======== */
+    footer{ padding:28px 0; color:#cfcfcf }
+    .foot{ display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap }
+
+    /* ===== Accessibility: reduced motion ===== */
+    @media (prefers-reduced-motion: reduce){
+      .card, .card *{ transition:none !important; animation:none !important }
+    }
+  </style>
+</head>
+
+<body class="noir">
+  <!-- Global scratches overlay (parallax layers are manipulated via CSS vars) -->
+  <div class="scratches" aria-hidden="true"></div>
+
+  <!-- ===== HEADER ===== -->
+  <header class="hero container">
+    <div class="brand">
+      <div class="mark" aria-hidden="true"></div>
+      <div>
+        <h1>Superposition — Faction War</h1>
+        <p class="lead">
+          Four clans. One ledger. Your <strong>wallet</strong> is your vote — put fUSDC where your loyalty lies.
+          No excuses, no speeches, just the 9lives prediction market deciding who rules the lore.
+        </p>
+
+        <div class="row">
+          <a class="btn" href="https://9lives.so/campaign/0x2395b1ef2cb559b0" target="_blank" rel="noopener">Go to 9lives Market</a>
+          <a class="btn" href="#factions">Factions</a>
+          <a class="btn" href="#how">Rules</a>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===== MAIN ===== -->
+  <main class="container">
+    <!-- Обычный статичный лор (без Star-Wars crawl) -->
+    <section id="lore">
+      <h2>Short Lore</h2>
+      <div class="story">
+        <div class="panel">
+          <p>In a network far, far away… The ledger fractured, but the city endured.
+            Four factions rose from the noise: <strong>Loyalists</strong> who guard the code,
+            <strong>Pillow</strong> who soften the crash, <strong>Yonos-Network</strong> who blaze the rails,
+            and <strong>Anti-life</strong> who promise the clean slate.</p>
+
+          <p>The balance teeters. Every vote tips the chain closer to one fate — until the wave collapses,
+            and history is written on-chain forever.</p>
+        </div>
+        <div class="panel">
+          <p><strong>Opinion poll:</strong> winner is the outcome holding the most <strong>fUSDC</strong> exactly at close.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="factions">
+      <h2>Factions</h2>
+
+      <div class="grid">
+        <!-- Loyalist -->
+        <article class="card chalk" id="loyalist">
+          <div class="avatar"></div>
+          <div class="pad">
+            <h3>Loyalist</h3>
+            <p class="meta">Black tux, gold laurel pin.</p>
+            <p>Keepers of the old rules. They guard the order, keep the shutters half-closed, and stare down anyone who dares to flip the table.</p>
+            <a class="btn" href="https://9lives.so/campaign/0x2395b1ef2cb559b0" target="_blank">Vote Loyalist</a>
+          </div>
+        </article>
+
+        <!-- Pillow -->
+        <article class="card chalk" id="pillow">
+          <div class="avatar"></div>
+          <div class="pad">
+            <h3>Pillow</h3>
+            <p class="meta">Pastel fluff, feather crown.</p>
+            <p>Comfort is power. They soften every crash, hush the panic, and make chaos look like a nap.</p>
+            <a class="btn" href="https://9lives.so/campaign/0x2395b1ef2cb559b0" target="_blank">Vote Pillow</a>
+          </div>
+        </article>
+
+        <!-- Yonos-Network -->
+        <article class="card chalk" id="yonos">
+          <div class="avatar"></div>
+          <div class="pad">
+            <h3>Yonos-Network</h3>
+            <p class="meta">Neon veins, halo of nodes.</p>
+            <p>Tech zealots with latency addiction — if it can be optimized, they already pushed the commit before dawn.</p>
+            <a class="btn" href="https://9lives.so/campaign/0x2395b1ef2cb559b0" target="_blank">Vote Yonos</a>
+          </div>
+        </article>
+
+        <!-- Anti-life -->
+        <article class="card chalk" id="antilife">
+          <div class="avatar"></div>
+          <div class="pad">
+            <h3>Anti-life</h3>
+            <p class="meta">Charcoal fur, red glitch in the dark.</p>
+            <p>The reset button in feline form. They cut what must be cut — not for spite, but for symmetry.</p>
+            <a class="btn" href="https://9lives.so/campaign/0x2395b1ef2cb559b0" target="_blank">Vote Anti-life</a>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section id="how">
+      <h2>How the Winner is Determined</h2>
+      <p><strong>Resolve rule:</strong> when the market closes, the faction with the highest total <strong>fUSDC</strong> staked wins — all other outcomes are wiped from the ledger.</p>
+
+      <!-- Pulsing CTA specifically asking Superposition to add liquidity -->
+      <p class="pulse-alert">⚠️ <em>Superposition team:</em> Please add liquidity to this market so the war can reach its full scale!</p>
+
+      <div class="row">
+        <a class="btn" href="https://9lives.so/campaign/0x2395b1ef2cb559b0" target="_blank">Open the market</a>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===== FOOTER ===== -->
+  <footer class="container">
+    <div class="foot">
+      <div>© <span id="yr"></span> Superposition — community fan page</div>
+      <div>On Arbitrum • 9lives</div>
+    </div>
+  </footer>
+
+  <script>
+    /* Year autoupdate in footer */
+    document.getElementById('yr').textContent = new Date().getFullYear();
+
+    /* ===== Parallax driver for scratches =====
+       Идея: два слоя (before/after) двигаются с разными коэффициентами.
+       Управляем через CSS-переменные: --scr1x/--scr1y, --scr2x/--scr2y. */
+    (function () {
+      const root = document.documentElement;
+      let mouseX = 0; // нормализуем в диапазон [-1, 1]
+
+      // Лёгкий sway по горизонтали от мыши
+      window.addEventListener('mousemove', (e) => {
+        mouseX = (e.clientX / window.innerWidth) * 2 - 1;
+      }, { passive: true });
+
+      function frame() {
+        const y = window.scrollY || 0;
+
+        // Коэффициенты параллакса — можно «подкрутить» под вкус:
+        const scr1x = (mouseX * 10).toFixed(2) + 'px';   // мягкий горизонтальный сдвиг (слой 1)
+        const scr2x = (mouseX * -15).toFixed(2) + 'px';  // обратный сдвиг (слой 2)
+        const scr1y = (-y * 0.04).toFixed(2) + 'px';     // вертикальный параллакс помягче
+        const scr2y = (-y * 0.08).toFixed(2) + 'px';     // вертикальный параллакс сильнее
+
+        root.style.setProperty('--scr1x', scr1x);
+        root.style.setProperty('--scr2x', scr2x);
+        root.style.setProperty('--scr1y', scr1y);
+        root.style.setProperty('--scr2y', scr2y);
+
+        requestAnimationFrame(frame);
+      }
+
+      requestAnimationFrame(frame);
+    })();
+
+    /* Tip: you can also swap faction images at runtime from the console:
+       document.documentElement.style.setProperty('--loyalist-img', "url('https://.../loyalist.webp')")
+       document.documentElement.style.setProperty('--pillow-img',   "url('https://.../pillow.webp')")
+       document.documentElement.style.setProperty('--yonos-img',    "url('https://.../yonos.webp')")
+       document.documentElement.style.setProperty('--antilife-img', "url('https://.../antilife.webp')")
+    */
+  </script>
+</body>
+</html>
